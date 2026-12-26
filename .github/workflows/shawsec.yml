@@ -1,0 +1,48 @@
+name: ShawSec
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (empty for a branch scan)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  SHAWSEC_API: https://api-dev.shawsec.ng
+
+jobs:
+  code:
+    name: Dependencies, secrets and IaC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # writes packages.lock.json: the exact NuGet packages, transitive ones too, for the SBOM
+      - run: dotnet restore src/OrdersApi/OrdersApi.csproj
+      - uses: shawsec/scan-action@5fe615abe909f4592a5d145449f1d63d91300a7b # main
+        with:
+          token: ${{ secrets.SHAWSEC_TOKEN }}
+          asset: orders-api-dotnet
+          name: Orders API (.NET)
+          version: ${{ inputs.version }}
+          api-url: ${{ env.SHAWSEC_API }}
+
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: shawsec/scan-action@5fe615abe909f4592a5d145449f1d63d91300a7b # main
+        with:
+          token: ${{ secrets.SHAWSEC_TOKEN }}
+          asset: orders-api-dotnet-image
+          name: Orders API image
+          dockerfile: Dockerfile
+          version: ${{ inputs.version }}
+          api-url: ${{ env.SHAWSEC_API }}
